@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img">
+  <title>Marcador inimigo</title>
+  <path fill="#B85C38" d="M16 3.6 28.4 16 16 28.4 3.6 16 16 3.6z"/>
+  <path fill="#F6EEDB" d="M16 11.2 21.2 20.8H10.8L16 11.2z"/>
+</svg>
