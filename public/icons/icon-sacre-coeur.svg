@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img">
+  <title>Sacré-Cœur (pictograma)</title>
+  <!-- side domes -->
+  <path fill="#032E58" d="M4.8 16.2a5.2 5.2 0 1 1 10.4 0v2.2H4.8v-2.2z"/>
+  <path fill="#032E58" d="M16.8 16.2a5.2 5.2 0 1 1 10.4 0v2.2H16.8v-2.2z"/>
+  <!-- central drum + dome + tiny lantern -->
+  <path fill="#032E58" d="M10.4 15.4a5.6 5.6 0 1 1 11.2 0V18H10.4v-2.6z"/>
+  <rect x="13.4" y="5.6" width="5.2" height="3.2" fill="#032E58"/>
+  <rect x="15.2" y="3.2" width="1.6" height="2.6" fill="#032E58"/>
+  <!-- base -->
+  <path fill="#032E58" d="M5.2 18h21.6v9.6H5.2z"/>
+  <rect x="13.6" y="22.6" width="4.8" height="5" fill="#F6EEDB"/>
+</svg>

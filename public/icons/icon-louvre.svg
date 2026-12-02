@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img">
+  <title>Louvre (pictograma)</title>
+  <path fill="#032E58" d="M3.5 14.5h8.2v12.2H3.5zM20.3 14.5h8.2v12.2h-8.2z"/>
+  <path fill="#032E58" d="M11.2 8.2h9.6v18.5h-9.6z"/>
+  <path fill="#032E58" d="M11.2 8.2 16 4.6l4.8 3.6H11.2z"/>
+  <!-- cream window slots, wings and center, not a courtyard pyramid -->
+  <rect x="5.3" y="17.2" width="4.6" height="2.2" fill="#F6EEDB"/>
+  <rect x="22.1" y="17.2" width="4.6" height="2.2" fill="#F6EEDB"/>
+  <rect x="13.7" y="12.4" width="4.6" height="3.2" fill="#F6EEDB"/>
+  <rect x="14.6" y="22.6" width="2.8" height="4.1" fill="#F6EEDB"/>
+</svg>

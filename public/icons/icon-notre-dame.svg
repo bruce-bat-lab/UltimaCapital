@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img">
+  <title>Notre-Dame (pictograma)</title>
+  <path fill="#032E58" fill-rule="evenodd" d="
+    M5 6.2h7.4v5.2H5V6.2zm14.6 0H27v5.2h-7.4V6.2z
+    M12.2 6.8h7.6v4.6h-7.6z
+    M4.2 11.2h23.6V28.6H4.2V11.2z
+    M16 3.4 20 7.2h-8L16 3.4z
+    M16 15.6a3.15 3.15 0 1 0 0 6.3 3.15 3.15 0 0 0 0-6.3z
+    M14.5 24.2h3v4.4h-3z"/>
+</svg>
