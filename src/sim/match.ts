@@ -94,6 +94,7 @@ function members(): Member[] {
     transbordoUsed: false,
     returnAt: null,
     via: null,
+    destination: null,
   }));
 }
 
@@ -163,10 +164,10 @@ export function createMatch(seed: number): MatchState {
     transbordoQueue: [],
     transbordo: null,
     summary: null,
-    lineTraffic: {},
     visibilityUntil: 0,
     seq: 1,
     settling: false,
+    timedOut: false,
   };
 
   state.finalZoneId = pick(state, MONUMENTOS);
@@ -256,6 +257,19 @@ function refreshPhase(state: MatchState): void {
   if (next === state.zonePhase) return;
   const before = new Set(segurasEm(state.finalZoneId, state.zonePhase));
   state.zonePhase = next;
+  for (const place of ZONAS) {
+    if (!isSafe(state, place.id)) continue;
+    const cap = balance.saque[place.saque].pilhas;
+    const zone = state.zones[place.id];
+    zone.piles = Math.min(cap, zone.piles + balance.reabastecimentoPorFase);
+  }
+  if (next >= 3) {
+    for (const squad of state.squads) {
+      for (const member of squad.members) {
+        if (member.status === "transbordo") member.returnAt = state.minute;
+      }
+    }
+  }
   if (next >= 2 && !state.finalRevealed) {
     state.finalRevealed = true;
     log(state, `O círculo final cai em ${zona(state.finalZoneId).nome}.`, "alert");
@@ -314,7 +328,7 @@ function completeContract(state: MatchState, squad: Squad, contract: Contract): 
   squad.contractsDone += 1;
   const spec = balance.contratos[contract.kind];
   squad.money += spec.creditos;
-  squad.reinforcement = clamp(squad.reinforcement + spec.reforco, 0, balance.tetos.reforco);
+  squad.reinforcement = clamp(squad.reinforcement + spec.reforco * kitOf(squad).reforco, 0, balance.tetos.reforco);
   squad.information = clamp(squad.information + spec.info, 0, balance.tetos.info);
   if (contract.kind === "recolha") addConsumable(state, squad, "penso");
   if (contract.kind === "ocupacao") {
@@ -386,7 +400,9 @@ function doLoot(state: MatchState, squad: Squad): boolean {
   squad.money += creditos;
   squad.reserves = clamp(squad.reserves + range(state, table.reservas[0], table.reservas[1]), 0, balance.tetos.reservas);
   const reforco = chance(state, table.reforco);
-  if (reforco) squad.reinforcement = clamp(squad.reinforcement + table.reforcoValor, 0, balance.tetos.reforco);
+  if (reforco) {
+    squad.reinforcement = clamp(squad.reinforcement + table.reforcoValor * kitOf(squad).reforco, 0, balance.tetos.reforco);
+  }
   let item: ConsumableId | null = null;
   if (chance(state, table.consumivel)) {
     item = pick(state, ["penso", "penso", "cobertura", "sonda"] as const);
@@ -447,6 +463,20 @@ function upcomingPhase(state: MatchState): ZonePhase {
   return (state.zonePhase + 1) as ZonePhase;
 }
 
+function pauseAfterFight(state: MatchState): number {
+  return state.zonePhase >= 3 ? balance.circuloFinal.pausaMin : balance.confronto.pausaMin;
+}
+
+function trafficTo(state: MatchState, dest: ZoneId): number {
+  let count = 0;
+  for (const squad of state.squads) {
+    for (const member of squad.members) {
+      if (member.status === "transbordo" && member.destination === dest) count += 1;
+    }
+  }
+  return count;
+}
+
 function buildLines(state: MatchState, squad: Squad): TransbordoLine[] {
   const upcoming = upcomingPhase(state);
   const open = ZONAS.map((z) => z.id).filter((id) => segurasEm(state.finalZoneId, upcoming).includes(id));
@@ -469,17 +499,19 @@ function buildLines(state: MatchState, squad: Squad): TransbordoLine[] {
     rally?: boolean;
     service?: boolean;
   }): TransbordoLine => {
-    const traffic = state.lineTraffic[spec.dest] ?? 0;
-    const delay =
+    const traffic = trafficTo(state, spec.dest);
+    const finalStart = balance.fases.find((fase) => fase.id === 3)?.desde ?? Infinity;
+    const untilFinal = Math.max(0.35, finalStart - state.minute);
+    const raw =
       spec.base +
       (spec.closed ? 0 : distancia(origin, spec.dest) * balance.transbordo.atrasoPorSalto) +
-      traffic * balance.transbordo.atrasoPorContestacao;
+      Math.min(traffic, balance.transbordo.contestacaoMax) * balance.transbordo.atrasoPorContestacao;
     return {
       id: spec.id,
       nome: spec.nome,
       destinationId: spec.dest,
       cost: spec.cost,
-      delay,
+      delay: Math.min(raw, untilFinal),
       contested: traffic > 0,
       closed: Boolean(spec.closed),
       rally: Boolean(spec.rally),
@@ -516,7 +548,7 @@ function applyLine(state: MatchState, squad: Squad, member: Member, line: Transb
   member.vitality = 0;
   member.returnAt = state.minute + delay;
   member.via = `${line.nome} · ${zona(line.destinationId).nome}`;
-  state.lineTraffic[line.destinationId] = (state.lineTraffic[line.destinationId] ?? 0) + 1;
+  member.destination = line.destinationId;
   squad.transbordos += 1;
   if (activeMembers(squad).length === 0) {
     squad.zoneId = line.destinationId;
@@ -566,9 +598,13 @@ function markDowns(state: MatchState, squad: Squad, group: Member[]): void {
   squad.moral = clamp(squad.moral - balance.confronto.moralBaixa, 0, balance.tetos.moral);
   for (const member of unique) {
     member.vitality = 0;
-    if (member.transbordoUsed || state.minute >= balance.minutoLimite) {
+    const finalCircle = state.zonePhase >= 3 || state.minute >= balance.minutoLimite;
+    if (member.transbordoUsed || finalCircle) {
       member.status = "fora";
-      if (squad.isPlayer) log(state, `O membro ${member.id} fica fora. Já não há Transbordo para ele.`, "alert");
+      if (squad.isPlayer) {
+        const why = member.transbordoUsed ? "Já usou o Transbordo." : "No círculo final, o metro já não reentra.";
+        log(state, `O membro ${member.id} fica fora. ${why}`, "alert");
+      }
       continue;
     }
     if (squad.isPlayer && !state.settling) {
@@ -632,17 +668,21 @@ function applyOutcome(
   const place = zona(zoneId).nome;
   let causedDown = false;
 
-  const strike = (squad: Squad, amount: number): Member[] => damageMembers(squad, Math.max(0, amount));
+  const pressure = state.zonePhase >= 3 ? balance.circuloFinal.danoMult : 1;
+  const strike = (squad: Squad, amount: number): Member[] => damageMembers(squad, Math.max(0, amount * pressure));
 
   if (youPosture === "recuar" && themPosture !== "recuar" && delta > -1) {
     const extra = me.moral < cfg.limiarMoral ? cfg.extraMoralBaixa * 0.45 : 0;
     const downs = strike(me, (delta >= 3 ? 0.35 : 1.15) + extra);
     markDowns(state, me, downs);
-    retreatToward(state, me);
+    const standing = activeMembers(me).length > 0;
+    if (standing) retreatToward(state, me);
     const where = me.zoneId ? zona(me.zoneId).nome : place;
     return {
       title: "Recuo em ordem",
-      text: `Sais de ${place} sem partir a equipa. Ficas em ${where}.`,
+      text: standing
+        ? `Sais de ${place} sem partir a equipa. Ficas em ${where}.`
+        : `Tentas sair de ${place}, mas ninguém fica de pé.`,
       band,
       disengage: true,
       causedDown: false,
@@ -667,8 +707,8 @@ function applyOutcome(
   if (youPosture === "recuar" && themPosture === "recuar") {
     markDowns(state, me, strike(me, 0.75));
     markDowns(state, enemy, strike(enemy, 0.75));
-    retreatToward(state, me);
-    if (enemy.zoneId) displaceAway(state, enemy, enemy.zoneId);
+    if (activeMembers(me).length) retreatToward(state, me);
+    if (enemy.zoneId && activeMembers(enemy).length) displaceAway(state, enemy, enemy.zoneId);
     return {
       title: "Os dois cedem",
       text: `Ninguém fica com ${place}.`,
@@ -733,11 +773,14 @@ function applyOutcome(
     markDowns(state, me, strike(me, cfg.recuoProprio + extra));
     me.moral = clamp(me.moral - cfg.moralDerrota, 0, 10);
     enemy.wins += 1;
-    if (activeMembers(me).length) retreatToward(state, me);
+    const standing = activeMembers(me).length > 0;
+    if (standing) retreatToward(state, me);
     const where = me.zoneId ? zona(me.zoneId).nome : place;
     return {
       title: "Recuo forçado",
-      text: `Cedes ${place} e ficas em ${where}. A equipa ainda está de pé.`,
+      text: standing
+        ? `Cedes ${place} e ficas em ${where}. A equipa ainda está de pé.`
+        : `Cedes ${place} e já ninguém fica de pé.`,
       band,
       disengage: true,
       causedDown: false,
@@ -809,8 +852,8 @@ function resolveNpcFight(state: MatchState, a: Squad, b: Squad, zoneId: ZoneId):
   const scoreB = scoreSide(state, b, postureB, ctxB, zoneId, roll(state) * 10);
   a.fights += 1;
   b.fights += 1;
-  a.cooldownUntil = state.minute + balance.confronto.pausaMin;
-  b.cooldownUntil = state.minute + balance.confronto.pausaMin;
+  a.cooldownUntil = state.minute + pauseAfterFight(state);
+  b.cooldownUntil = state.minute + pauseAfterFight(state);
   a.coverCharge = 0;
   b.coverCharge = 0;
   a.reserves = Math.max(0, a.reserves - balance.confronto.reservasGastas);
@@ -912,6 +955,7 @@ function resolveReturns(state: MatchState): void {
         member.status = "ativo";
         member.vitality = balance.transbordo.vitalidadeRegresso;
         member.returnAt = null;
+        member.destination = null;
         if (squad.isPlayer) log(state, `O membro ${member.id} reentra (${member.via ?? "metro"}).`, "good");
       }
     }
@@ -961,7 +1005,7 @@ function tickBots(state: MatchState): void {
         return;
       } else {
         resolveNpcFight(state, squad, target, squad.zoneId);
-        squad.nextDecisionAt = state.minute + 0.95;
+        squad.nextDecisionAt = state.minute + (state.zonePhase >= 3 ? balance.circuloFinal.decisaoBotMin : 0.95);
       }
     } else if (order.type === "loot") {
       if (!doLoot(state, squad)) squad.nextDecisionAt = state.minute + 0.45;
@@ -1026,6 +1070,7 @@ function buildSummary(state: MatchState): EndSummary {
     finalZoneId: state.finalZoneId,
     minute: state.minute,
     winnerName: winner?.name ?? "—",
+    endedBy: state.timedOut ? "tempo" : "eliminacao",
     seed: state.seed,
     standings,
   };
@@ -1046,6 +1091,7 @@ function maybeEnd(state: MatchState): boolean {
 function suddenDeath(state: MatchState): void {
   state.zonePhase = 3;
   state.finalRevealed = true;
+  state.timedOut = true;
   log(state, "O tempo esgotou.", "alert");
   const order = state.squads.slice().sort((a, b) => vitSum(a) - vitSum(b));
   for (const squad of order) {
@@ -1327,8 +1373,8 @@ export function choosePosture(state: MatchState, posture: PostureId): void {
   enemy.coverCharge = 0;
   me.fights += 1;
   enemy.fights += 1;
-  me.cooldownUntil = state.minute + balance.confronto.pausaMin;
-  enemy.cooldownUntil = state.minute + balance.confronto.pausaMin;
+  me.cooldownUntil = state.minute + pauseAfterFight(state);
+  enemy.cooldownUntil = state.minute + pauseAfterFight(state);
   me.reserves = Math.max(0, me.reserves - balance.confronto.reservasGastas);
   enemy.reserves = Math.max(0, enemy.reserves - balance.confronto.reservasGastas);
   state.zones[zoneId].lastFightMinute = state.minute;

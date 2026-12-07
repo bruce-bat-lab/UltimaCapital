@@ -29,6 +29,7 @@ export interface SimReport {
   transbordos: number;
   finalZone: string;
   squads: number;
+  endedBy: "eliminacao" | "tempo";
 }
 
 export function playToEnd(seed: number): MatchState {
@@ -75,10 +76,11 @@ export function simulateMatch(seed: number): SimReport {
     transbordos: summary.transbordos,
     finalZone: summary.finalZoneId,
     squads: state.squads.length,
+    endedBy: summary.endedBy,
   };
 }
 
-function stepAuto(state: MatchState): void {
+export function stepAuto(state: MatchState): void {
   const me = player(state);
   if (state.phase === "carga") {
     confirmLoadout(state, KITS[state.seed % 3], UTILS[state.seed % 3]);
@@ -167,8 +169,7 @@ function decide(state: MatchState): Order {
   if (foes.length > 1 && !hurt) return { type: "aguardar" };
   if (foes.length && (mustHold || (!hurt && combatE(me) >= combatE(foes[0]) + 1.6))) return { type: "confrontar" };
 
-  const activeContracts = me.contracts.filter((contract) => contract.status === "ativo").length;
-  if (slotsLivres(me) > 0 && activeContracts === 0 && !foes.length && state.zonePhase < 2 && state.offers.length) {
+  if (slotsLivres(me) > 0 && !foes.length && state.zonePhase < 2 && state.offers.length) {
     const offer = state.offers.slice().sort((a, b) => offerRank(me.kit, a.kind) - offerRank(me.kit, b.kind))[0];
     const skipHeavyChore = me.kit === "pesada" && offer.kind === "recolha" && state.offers.some((item) => item.kind !== "recolha");
     if (!skipHeavyChore) return { type: "aceitar", offerId: offer.id };

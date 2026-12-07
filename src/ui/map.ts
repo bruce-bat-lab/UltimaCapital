@@ -57,8 +57,9 @@ export function drawMap(state: MatchState, ui: MapUi): SVGSVGElement {
       path.setAttribute("tabindex", "0");
       path.setAttribute("role", "button");
     }
+    if (ui.interactive) path.setAttribute("aria-label", place.nome);
     const title = el("title", {});
-    title.textContent = `${place.nome}. ${place.tipo === "quente" ? "Zona quente" : "Bairro calmo"}.`;
+    title.textContent = `${place.nome}. ${place.tipo === "quente" ? "Zona quente" : "Bairro calmo"}.${unsafe ? " Fora da zona." : ""}`;
     path.append(title);
     svg.append(path);
     if (unsafe) {
@@ -104,6 +105,23 @@ export function drawMap(state: MatchState, ui: MapUi): SVGSVGElement {
     });
     inner.setAttribute("pointer-events", "none");
     svg.append(inner);
+  }
+
+  if (here && ui.routeFor && state.phase === "acao") {
+    const from = zona(here).anchor;
+    const to = zona(ui.routeFor).anchor;
+    const preview = el("line", {
+      x1: String(from.x),
+      y1: String(from.y),
+      x2: String(to.x),
+      y2: String(to.y),
+      class: "route-preview",
+    });
+    preview.setAttribute("pointer-events", "none");
+    svg.append(preview);
+    const end = el("circle", { cx: String(to.x), cy: String(to.y), r: "6", class: "route-preview-end" });
+    end.setAttribute("pointer-events", "none");
+    svg.append(end);
   }
 
   for (const place of ZONAS) {

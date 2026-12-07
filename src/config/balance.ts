@@ -23,6 +23,8 @@ export interface KitDef {
   drenagem: number;
   /** Multiplicador de ser apanhado ao sair de uma zona ocupada. */
   apanhado: number;
+  /** Multiplicador dos reforços ganhos em saque e contratos. A carga leve tira mais de cada um. */
+  reforco: number;
   melhor: string;
 }
 
@@ -68,6 +70,7 @@ export const balance = {
       reservas: 5,
       drenagem: 0.1,
       apanhado: 0.75,
+      reforco: 2,
       melhor: "Bairros calmos e contratos de Recolha",
     },
     equilibrada: {
@@ -80,6 +83,7 @@ export const balance = {
       reservas: 6,
       drenagem: 0.16,
       apanhado: 1,
+      reforco: 1.2,
       melhor: "Adaptar ao que encontrares",
     },
     pesada: {
@@ -90,8 +94,9 @@ export const balance = {
       slots: 1,
       rotacao: 1.45,
       reservas: 7,
-      drenagem: 0.26,
+      drenagem: 0.34,
       apanhado: 1.35,
+      reforco: 0.5,
       melhor: "Queda direta num monumento",
     },
   } satisfies Record<KitId, KitDef>,
@@ -192,6 +197,13 @@ export const balance = {
 
   minutoLimite: 14.6,
 
+  /** No círculo final não há Transbordo, as lutas doem mais e encadeiam-se mais depressa. */
+  circuloFinal: {
+    danoMult: 1.6,
+    pausaMin: 0.45,
+    decisaoBotMin: 0.4,
+  },
+
   confronto: {
     pausaMin: 1.15,
     reservasGastas: 1.15,
@@ -278,9 +290,9 @@ export const balance = {
       nome: "Recolha",
       risco: "Baixo",
       pedido: "Juntar créditos em zonas diferentes",
-      recompensa: "Créditos estáveis e um penso",
+      recompensa: "Créditos estáveis, um penso e um reforço pequeno",
       creditos: 130,
-      reforco: 0.3,
+      reforco: 1,
       info: 0,
       objetivo: 2,
       penso: 1,
@@ -303,9 +315,14 @@ export const balance = {
 
   ofertasCadaMin: 2.6,
 
+  /** A cada fecho, cada zona ainda segura recebe uma pilha de saque nova (até ao valor inicial). */
+  reabastecimentoPorFase: 1,
+
   transbordo: {
     vitalidadeRegresso: 6.5,
     atrasoPorContestacao: 0.55,
+    /** A partir daqui, mais gente na mesma estação já não atrasa mais. */
+    contestacaoMax: 3,
     prioridadeCusto: 70,
     /** O lugar reservado multiplica o atraso. */
     prioridadeAtraso: 0.55,

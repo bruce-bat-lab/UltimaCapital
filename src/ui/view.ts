@@ -23,6 +23,7 @@ import { h, html } from "./dom";
 import { comSinal, creditos, dec, minutos, ordinal, relogio } from "./format";
 import { glyph } from "./glyphs";
 import { drawMap } from "./map";
+import { recorde } from "./record";
 
 const POSTURAS: PostureId[] = ["empurrar", "flanquear", "esperar", "recuar"];
 
@@ -108,6 +109,7 @@ function briefing(state: MatchState, ui: BootUi): HTMLElement {
         },
         "Confirmar carga",
       ),
+      comoJogar(true),
       h("p", { class: "seed" }, `Semente ${state.seed}`),
     ),
   );
@@ -294,6 +296,39 @@ function leftRail(state: MatchState): HTMLElement {
     ),
     h("p", { class: "kicker" }, "Contratos"),
     ...contractBlocks(state, me),
+    comoJogar(false),
+  );
+}
+
+function comoJogar(full: boolean): HTMLElement {
+  return h(
+    "details",
+    { class: "help" },
+    h("summary", {}, "Como se joga"),
+    full
+      ? h(
+          "ol",
+          {},
+          h("li", {}, "Escolhe a carga e o utilitário. Não há armas no mapa."),
+          h("li", {}, "Aterra num monumento ou num bairro e saqueia créditos, reservas e reforços."),
+          h("li", {}, "Clica uma zona vizinha para rodar por rio, telhados ou metro antes de a zona fechar."),
+          h("li", {}, "No contacto, escolhe uma postura. O confronto resolve-se sozinho a partir da tua decisão."),
+          h("li", {}, "Um membro que cai pode voltar uma vez pelo Transbordo. No círculo final, o metro fecha."),
+        )
+      : null,
+    h(
+      "table",
+      {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Postura"), h("th", {}, "Rende quando"), h("th", {}, "Corre mal quando"))),
+      h(
+        "tbody",
+        {},
+        ...POSTURAS.map((posture, index) => {
+          const spec = balance.posturas[posture];
+          return h("tr", {}, h("td", {}, `${index + 1} · ${spec.nome}`), h("td", {}, spec.rende), h("td", {}, spec.prejudica));
+        }),
+      ),
+    ),
   );
 }
 
@@ -498,12 +533,19 @@ function fightDock(state: MatchState): HTMLElement {
     h(
       "div",
       { class: "postures" },
-      ...POSTURAS.map((posture) => {
+      ...POSTURAS.map((posture, index) => {
         const read = readPosture(posture, ctx, known);
         const spec = balance.posturas[posture];
         return h(
           "button",
-          { class: "posture", "data-act": "postura", "data-id": posture, "data-leitura": read.leitura },
+          {
+            class: "posture",
+            "data-act": "postura",
+            "data-id": posture,
+            "data-leitura": read.leitura,
+            "aria-keyshortcuts": String(index + 1),
+          },
+          h("span", { class: "key", "aria-hidden": "true" }, String(index + 1)),
           html(glyph(posture, 28)),
           h("span", { class: "pname" }, spec.nome),
           h("span", { class: "pread" }, read.leitura === "boa" ? "Boa leitura" : read.leitura === "fraca" ? "Leitura fraca" : "Leitura incerta"),
@@ -520,7 +562,18 @@ function resultDock(state: MatchState): HTMLElement {
   return h(
     "div",
     { class: "dock result" },
-    h("div", {}, h("p", { class: "kicker" }, zona(result.zoneId).nome), h("h2", {}, result.title), h("p", {}, result.text)),
+    h(
+      "div",
+      {},
+      h("p", { class: "kicker" }, zona(result.zoneId).nome),
+      h("h2", {}, result.title),
+      h("p", {}, result.text),
+      h(
+        "p",
+        { class: "muted enemy-read" },
+        `Escolheste ${balance.posturas[result.you.posture].nome.toLowerCase()}. ${result.enemyName} escolheu ${balance.posturas[result.them.posture].nome.toLowerCase()}.`,
+      ),
+    ),
     h(
       "div",
       { class: "score-grid" },
@@ -536,7 +589,7 @@ function scoreColumn(title: string, side: SideScore): HTMLElement {
   const rows: [string, number][] = [
     ["E carga", side.e],
     ["S posição", side.s],
-    [`A ${balance.posturas[side.posture].nome.toLowerCase()}`, side.a],
+    ["A postura", side.a],
     ["M equipa", side.m],
     ["R incerteza", side.r],
   ];
@@ -610,6 +663,14 @@ function fim(state: MatchState): HTMLElement {
   const summary = state.summary;
   if (!summary) return h("div", {});
   const won = summary.placement === 1;
+  const record = recorde(summary);
+  const how =
+    summary.endedBy === "tempo"
+      ? "O tempo acabou e o círculo decidiu pela vitalidade."
+      : won
+        ? `O círculo fechou em ${zona(summary.finalZoneId).nome}.`
+        : `Venceu ${summary.winnerName}, no círculo de ${zona(summary.finalZoneId).nome}.`;
+  const moments = state.log.filter((entry) => entry.tone !== "info").slice(-6);
   return h(
     "div",
     { class: "shell briefing-shell" },
@@ -619,8 +680,17 @@ function fim(state: MatchState): HTMLElement {
       { class: "briefing end" },
       h("p", { class: "kicker" }, won ? "Última equipa de pé" : "Partida fechada"),
       h("h1", { class: "place" }, ordinal(summary.placement)),
-      h("p", { class: "lede" }, won ? `O círculo fechou em ${zona(summary.finalZoneId).nome}.` : `Venceu ${summary.winnerName}.`),
-      h("p", { class: "credits num" }, String(summary.points)),
+      h("p", { class: "lede" }, how),
+      h("p", { class: "credits num" }, `${summary.points} pontos`),
+      h(
+        "p",
+        { class: `record ${record.isNew ? "is-new" : ""}` },
+        record.isNew
+          ? record.best == null
+            ? "Primeiro recorde guardado neste browser."
+            : `Novo recorde. O anterior era ${record.best}.`
+          : `Recorde neste browser: ${record.best}.`,
+      ),
       h(
         "div",
         { class: "end-grid" },
@@ -631,6 +701,11 @@ function fim(state: MatchState): HTMLElement {
         endFact("Transbordos", String(summary.transbordos)),
         endFact("Duração", minutos(summary.minute)),
       ),
+      moments.length ? h("p", { class: "kicker" }, "Momentos") : null,
+      moments.length
+        ? h("ol", { class: "moments" }, ...moments.map((entry) => h("li", { class: `log-${entry.tone}` }, entry.text)))
+        : null,
+      h("p", { class: "kicker" }, "Classificação"),
       h(
         "ol",
         { class: "standings" },

@@ -30,6 +30,15 @@ describe("partidas completas", () => {
     }
   });
 
+  it("decide quase todas as partidas no círculo final, dentro do tempo do documento", () => {
+    const reports = Array.from({ length: 40 }, (_, index) => simulateMatch(index + 1));
+    const byElimination = reports.filter((report) => report.endedBy === "eliminacao").length;
+    const avgMinute = reports.reduce((sum, report) => sum + report.minute, 0) / reports.length;
+    expect(byElimination).toBeGreaterThanOrEqual(34);
+    expect(avgMinute).toBeGreaterThan(10);
+    expect(avgMinute).toBeLessThan(15);
+  });
+
   it("não deixa valores inválidos nem colocações repetidas", () => {
     const state = playToEnd(11);
     const places = state.squads.map((squad) => squad.placement);
@@ -91,6 +100,34 @@ describe("regras de mesa", () => {
     debugDown(state, "jogador", 2);
     expect(player(state).members[1].status).toBe("fora");
     expect(state.transbordoQueue).not.toContain(2);
+  });
+
+  it("o atraso do Transbordo não cresce ao longo da partida", () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 40; seed += 1) {
+      for (const entry of playToEnd(seed).log) {
+        const match = entry.text.match(/reentra daqui a ([\d,]+) min/);
+        if (!match) continue;
+        seen += 1;
+        expect(Number(match[1].replace(",", "."))).toBeLessThan(4);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("no círculo final já não há Transbordo", () => {
+    const state = createMatch(9);
+    confirmLoadout(state, "equilibrada", "reserva");
+    confirmDrop(state, "louvre");
+    debugFreezeBots(state);
+    for (const squad of state.squads) {
+      if (!squad.isPlayer) debugTeleport(state, squad.id, "arco");
+    }
+    state.zonePhase = 3;
+    debugDown(state, "jogador", 1);
+    expect(state.phase).toBe("acao");
+    expect(player(state).members[0].status).toBe("fora");
+    expect(state.log.at(-1)?.text).toContain("círculo final");
   });
 
   it("a tempestade gasta vitalidade fora da zona", () => {

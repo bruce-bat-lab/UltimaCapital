@@ -126,6 +126,7 @@ function sceneEnd(placement: number): { state: MatchState; ui: BootUi } {
     finalZoneId: "louvre",
     minute: 12.6,
     winnerName: winner,
+    endedBy: "eliminacao",
     seed: state.seed,
     standings: state.squads
       .slice()
