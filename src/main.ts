@@ -21,10 +21,24 @@ import { render } from "./ui/view";
 let state: MatchState = createMatch(1);
 let ui: BootUi = { kit: null, utility: null, zoneId: null, routeFor: null, priority: false };
 
+let helpOpen = false;
+
 function draw(): void {
   const app = document.querySelector("#app");
   if (!app) return;
+  const help = app.querySelector<HTMLDetailsElement>("details.help");
+  if (help) helpOpen = help.open;
+  const focused = document.activeElement?.closest("[data-act]");
+  const focusKey = focused ? `${focused.getAttribute("data-act")}|${focused.getAttribute("data-id") ?? ""}` : null;
   app.replaceChildren(render(state, ui));
+  const nextHelp = app.querySelector<HTMLDetailsElement>("details.help");
+  if (nextHelp) nextHelp.open = helpOpen;
+  if (focusKey) {
+    const match = [...app.querySelectorAll<HTMLElement | SVGElement>("[data-act]")].find(
+      (node) => `${node.getAttribute("data-act")}|${node.getAttribute("data-id") ?? ""}` === focusKey,
+    );
+    if (match && !(match instanceof HTMLButtonElement && match.disabled)) match.focus();
+  }
 }
 
 function fresh(seed: number): void {
@@ -90,7 +104,18 @@ function onZone(id: ZoneId): void {
 }
 
 function onKey(event: KeyboardEvent): void {
-  if (state.phase !== "confronto") return;
+  const target = event.target;
+  if ((event.key === "Enter" || event.key === " ") && target instanceof SVGElement && target.hasAttribute("data-act")) {
+    event.preventDefault();
+    onClick(event);
+    return;
+  }
+  if (event.key === "Escape" && ui.routeFor) {
+    ui.routeFor = null;
+    draw();
+    return;
+  }
+  if (state.phase !== "confronto" || event.altKey || event.ctrlKey || event.metaKey) return;
   const map: Record<string, PostureId> = { "1": "empurrar", "2": "flanquear", "3": "esperar", "4": "recuar" };
   const posture = map[event.key];
   if (!posture) return;
