@@ -35,6 +35,7 @@ export interface Member {
   transbordoUsed: boolean;
   returnAt: number | null;
   via: string | null;
+  destination: ZoneId | null;
 }
 
 export interface Contract {
@@ -174,6 +175,7 @@ export interface EndSummary {
   winnerName: string;
   seed: number;
   standings: Standing[];
+  endedBy: "eliminacao" | "tempo";
 }
 
 export interface MatchState {
@@ -195,10 +197,10 @@ export interface MatchState {
   transbordoQueue: number[];
   transbordo: TransbordoPrompt | null;
   summary: EndSummary | null;
-  lineTraffic: Partial<Record<ZoneId, number>>;
   visibilityUntil: number;
   seq: number;
   settling: boolean;
+  timedOut: boolean;
 }
 
 export type Order =

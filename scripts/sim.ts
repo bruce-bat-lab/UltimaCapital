@@ -1,7 +1,8 @@
 import { simulateMatch } from "../src/sim/autoplay";
 import type { KitId } from "../src/sim/types";
 
-const seeds = 48;
+declare const process: { argv: string[] };
+const seeds = Number(process.argv[2]) || 150;
 const reports = [];
 for (let seed = 1; seed <= seeds; seed += 1) reports.push(simulateMatch(seed));
 
@@ -10,6 +11,7 @@ const kits: KitId[] = ["ligeira", "equilibrada", "pesada"];
 const lines = [
   `${seeds} partidas terminaram.`,
   `Duração média: ${avg(reports.map((r) => r.minute)).toFixed(1)} min`,
+  `Acabaram por eliminação: ${reports.filter((r) => r.endedBy === "eliminacao").length}/${seeds}`,
   `Colocação média: ${avg(reports.map((r) => r.placement)).toFixed(2)}`,
   `Vitórias: ${reports.filter((r) => r.placement === 1).length}/${seeds}`,
   `Confrontos médios: ${avg(reports.map((r) => r.fights)).toFixed(1)}`,
