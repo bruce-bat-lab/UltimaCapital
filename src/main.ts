@@ -1,7 +1,7 @@
-import "@fontsource/source-sans-3/400.css";
-import "@fontsource/source-sans-3/600.css";
-import "@fontsource/barlow-condensed/600.css";
-import "@fontsource/source-code-pro/500.css";
+import "@fontsource/source-sans-3/latin-400.css";
+import "@fontsource/source-sans-3/latin-600.css";
+import "@fontsource/barlow-condensed/latin-600.css";
+import "@fontsource/source-code-pro/latin-500.css";
 import "./style.css";
 import { boot, type BootUi } from "./sim/debug";
 import {
